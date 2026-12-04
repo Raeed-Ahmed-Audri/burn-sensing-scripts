@@ -131,8 +131,90 @@ title('0.67-7.5 GHz Butterworth Bandpass Response')
 
 S2_env = abs(hilbert(S2_filt));
 
-[h,w] = freqz(b,a,'ctf');
+figure('Name', 'S2 envelope'); clf
+q1 = plot(t2*1e9, S2_filt, 'b-'); hold on
+q2 = plot(t2*1e9, S2_env,  'r-', 'LineWidth', 1.2);
+plot(t2*1e9, -S2_env, 'r-', 'LineWidth', 1.2);
+hold off
+grid on
+xlabel('Time (ns)'); ylabel('Amplitude (W^{1/2})')
+legend([q1 q2], {'S2 filtered', 'Envelope'}, 'Location', 'northeast')
+title('Band-passed S2 and Hilbert envelope')
 
 
-% plot(t2*1e9, S2, t2*1e9, S2_env)
-% legend('S2', 'Envelope'); xlabel('Time (ns)'); grid on
+close all
+t_initial = t2(1);
+t_end = t2(end);
+
+idx = (t2 >= 0.2e-9 + t_initial) & (t2<= t_end - 0.2e-9);
+
+figure('Name', 'S2 envelope Trimmed'); clf
+q1 = plot(t2(idx)*1e9, S2_filt(idx), 'b-'); hold on
+q2 = plot(t2(idx)*1e9, S2_env(idx),  'r-', 'LineWidth', 1.2);
+plot(t2(idx)*1e9, -S2_env(idx), 'r-', 'LineWidth', 1.2);
+xline((0.2e-9 + t_initial)*10^9, 'k');
+xline((t_end - 0.2e-9)*10^9, 'm');
+hold off
+grid on
+xlabel('Time (ns)'); ylabel('Amplitude (W^{1/2})')
+legend([q1 q2], {'S2 filtered', 'Envelope'}, 'Location', 'northeast')
+title('Band-passed S2 and Hilbert envelope 0.2 ns trimmed')
+
+[pks, locs] = findpeaks(S2_env(idx), t2(idx));
+findpeaks(S2_env(idx), t2(idx));
+
+
+%% Validation: Gaussian-modulated sine with known envelope and peak time
+fc  = 5e9;          % centre frequency
+bw  = 0.4;          % fractional bandwidth (-6 dB band about 4 to 6 GHz, inside the filter)
+fs1 = 100e9;        % sample rate
+t0  = 2e-9;         % known peak time
+
+t = (0 : 1/fs1 : 6e-9)';                      % 0 to 6 ns record, like S2
+[~, yq, ye] = gauspuls(t - t0, fc, bw);       % yq = pulse, ye = true envelope
+
+% Same processing as S2
+fs = 1/(t(2) - t(1));
+[z, p, k] = butter(4, [0.67e9 7.5e9]/(fs/2), 'bandpass');
+[sos, g]  = zp2sos(z, p, k);
+y_filt    = filtfilt(sos, g, yq);
+y_env     = abs(hilbert(y_filt));
+
+% Trim edges
+idx = (t >= t(1) + 0.2e-9) & (t <= t(end) - 0.2e-9);
+
+% Checks
+tt = t(idx);
+[~, i_true] = max(ye(idx));
+[~, i_rec]  = max(y_env(idx));
+
+peak_err_ps = (tt(i_rec) - tt(i_true)) * 1e12;
+env_err_pct = 100 * max(abs(y_env(idx) - ye(idx))) / max(ye);
+
+% Pass thresholds
+tol_peak_ps = 0.5 * 1e12/fs;   % half a sample
+tol_env_pct = 5;               % 5 % of peak
+
+pass_peak = abs(peak_err_ps) <= tol_peak_ps;
+pass_env  = env_err_pct      <= tol_env_pct;
+
+res = {'FAIL', 'PASS'};
+fprintf('\n=========== ENVELOPE VALIDATION ===========\n');
+fprintf('Peak time error : %8.3f ps  (tol %.1f ps)  %s\n', peak_err_ps, tol_peak_ps, res{pass_peak+1});
+fprintf('Envelope error  : %8.2f %%   (tol %.1f %%)   %s\n', env_err_pct, tol_env_pct, res{pass_env+1});
+fprintf('===========================================\n');
+
+assert(pass_peak, 'Envelope peak is shifted: check filtfilt / time vector');
+assert(pass_env,  'Envelope shape error too large: check filter band vs pulse band');
+
+% Plot
+figure('Name', 'Envelope validation'); clf
+q1 = plot(tt*1e9, y_filt(idx), 'b-'); hold on
+q2 = plot(tt*1e9, y_env(idx),  'r-',  'LineWidth', 1.2);
+plot(tt*1e9, -y_env(idx), 'r-', 'LineWidth', 1.2);
+q3 = plot(tt*1e9, ye(idx), 'k--', 'LineWidth', 1);
+xline(t0*1e9, 'g--');
+hold off; grid on
+xlabel('Time (ns)'); ylabel('Amplitude')
+legend([q1 q2 q3], {'Filtered pulse', 'Recovered envelope', 'True envelope'}, 'Location', 'northeast')
+title('Envelope validation: 5 GHz Gaussian pulse')
