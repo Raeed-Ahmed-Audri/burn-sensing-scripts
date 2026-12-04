@@ -1,5 +1,5 @@
 function [t_out, y_diff, lag_s, residual_s, out] = diff_func(ref_in, tgt_in, win_start, win_end, max_lag, make_plots, verbose)
-%DIFF_FUNC  Subtract a reference trace from a target trace, with time alignment.
+%DIFF_FUNC  Com
 %
 %   [t_out, y_diff, lag_s, residual_s, out] = diff_func(ref_in, tgt_in, win_start, win_end)
 %   [...] = diff_func(ref_in, tgt_in, win_start, win_end, max_lag, make_plots, verbose)
