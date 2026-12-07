@@ -35,37 +35,7 @@ assert(all(isfinite(t_tgt)), "There appears to be Missing Time Values in the Tar
 assert(all(isfinite(y_ref)), "There appears to be Missing Data Values in the Reference Trace");
 assert(all(isfinite(y_tgt)), "There appears to be Missing Data Values in the Target Trace");
 
-%Comparing grids
-diff_tref = diff(t_ref);
-median_Ref_trace = median(diff_tref);
-nonuniformity_ref = abs((max(diff_tref)-min(diff_tref))/median_Ref_trace);
-
-diff_ttgt = diff(t_tgt);
-median_tgt_trace = median(diff_ttgt);
-nonuniformity_tgt = abs((max(diff_ttgt)-min(diff_ttgt))/median_tgt_trace);
-
-if nonuniformity_ref > 1e-3
-    warning("The Reference Trace is not Uniform")
-end
-if nonuniformity_tgt > 1e-3
-    warning("The Target Trace is not Uniform")
-end
-
-rel_diff_dt = abs(median_Ref_trace - median_tgt_trace) / min(median_Ref_trace, median_tgt_trace);
-
-t_start = max(t_ref(1), t_tgt(1));
-t_end = min(t_ref(end), t_tgt(end));
-
-dt = min(median_Ref_trace, median_tgt_trace);
-N = round((t_end - t_start) / dt) + 1;
-t_common_rows = linspace(t_start, t_end, N);
-t_common = t_common_rows';
-dt_c = (t_end - t_start) / (N - 1); %Exact grid step that linspace used
-
-%Resampling both traces onto t_common
-y_ref_resampled = pchip(t_ref, y_ref, t_common);
-y_tgt_resampled = pchip(t_tgt, y_tgt, t_common);
-
+\
 %Estimate the lag (window on the direct arrival only)
 t_common_mask = (t_common >= win_start) & (t_common <= win_end);
 refined_lag = xcorr_lag(y_ref_resampled, y_tgt_resampled, t_common_mask, max_lag);
